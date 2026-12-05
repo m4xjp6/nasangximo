@@ -1,0 +1,9 @@
+{
+  "name": "晨光聚財・台股智慧雷達",
+  "short_name": "晨光聚財",
+  "description": "專屬台股全市場掃描、K線判讀與美股盤前預警小幫手",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#FFFBF4",
+  "theme_color": "#D99B26"
+}
