@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>晨光聚財｜台股智慧雷達</title>
+
+  <!-- 手機 PWA App 設定（加入 iPhone 主畫面後可全螢幕開啟） -->
+  <link rel="manifest" href="./manifest.json" />
+  <meta name="theme-color" content="#FFFBF4" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="晨光聚財" />
+
+  <!-- 專屬晨光暖陽圖示 -->
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='24' fill='%23FFFBF4'/><circle cx='50' cy='50' r='26' fill='%23D99B26'/><circle cx='50' cy='50' r='16' fill='%23E87A5D'/></svg>" />
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- 頂部開運標題區 -->
+    <header class="hero-header">
+      <div class="hero-top">
+        <span class="lucky-badge">☀️ 朝陽暖土・平安聚財</span>
+        <button id="refreshBtn" class="icon-btn" title="重新整理最新資料">↻ 更新</button>
+      </div>
+      <h1>晨光聚財雷達</h1>
+      <p id="systemStatus" class="subtitle">正在讀取最新市場資料...</p>
+    </header>
+
+    <!-- 1. 美股盤前預警卡片 -->
+    <section class="card premarket-card" id="premarketSection">
+      <div class="card-header">
+        <h2>🌅 美股盤前風向球</h2>
+        <span id="usMoodBadge" class="mood-badge">讀取中</span>
+      </div>
+      <div id="usIndicators" class="us-grid"></div>
+      <div id="usAdvice" class="advice-box">等待盤前資料同步...</div>
+    </section>
+
+    <!-- 2. 零股 5:3:2 資金配置試算 -->
+    <section class="card budget-card">
+      <div class="card-header">
+        <h2>💰 零股 5：3：2 試算</h2>
+        <span class="hint-text">輸入預算自動估算股數</span>
+      </div>
+      <div class="budget-input-row">
+        <label for="budgetInput">本次預算 NT$</label>
+        <input id="budgetInput" type="number" inputmode="numeric" value="10000" min="1000" step="1000" />
+      </div>
+      <div id="allocationSummary" class="alloc-grid"></div>
+    </section>
+
+    <!-- 3. 台股全市場掃描概況與三大策略分頁 -->
+    <section class="market-section">
+      <div class="scan-summary" id="scanSummary"></div>
+
+      <div class="tabs" role="tablist">
+        <button class="tab-btn active" data-cat="dividend_core">🛡️ 領息 50%</button>
+        <button class="tab-btn" data-cat="value_pullback">💎 拉回 30%</button>
+        <button class="tab-btn" data-cat="momentum_swing">🚀 波段 20%</button>
+      </div>
+
+      <div id="categoryDesc" class="category-desc"></div>
+      <div id="stockList" class="stock-list">
+        <div class="empty-state">正在為你整理今日精選標的...</div>
+      </div>
+    </section>
+
+    <!-- 底部免責聲明與暖心祝語 -->
+    <footer class="app-footer">
+      <p>✨ 穩健紀律・好運常伴・平安健康快樂 ✨</p>
+      <p class="disclaimer">
+        本工具僅依公開行情進行客觀技術與基本面條件篩選，作為個人研究輔助，不構成任何投資買賣建議。投資具市場風險，零股布局請依自身風險承受度獨立判斷。
+      </p>
+    </footer>
+  </div>
+
+  <script src="./app.js"></script>
+</body>
+</html>
