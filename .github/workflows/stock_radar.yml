@@ -1,0 +1,60 @@
+name: Sunny Wealth Stock Radar
+
+on:
+  schedule:
+    # 台灣時間 週一至週五 早上 08:00 (UTC 00:00) -> 美股盤前預警
+    - cron: '0 0 * * 1-5'
+    # 台灣時間 週一至週五 下午 14:40 (UTC 06:40) -> 台股全市場盤後掃描
+    - cron: '40 6 * * 1-5'
+  # 允許在 GitHub 網頁上手動點擊按鈕立刻測試執行
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: '選擇測試模式 (all=全部 / premarket=盤前 / postmarket=盤後)'
+        required: true
+        default: 'all'
+        type: choice
+        options:
+          - all
+          - premarket
+          - postmarket
+
+permissions:
+  contents: write
+
+jobs:
+  run-radar:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 1. 下載專案程式碼
+        uses: actions/checkout@v4
+
+      - name: 2. 安裝 Python 環境
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: 3. 安裝所需套件
+        run: pip install -r requirements.txt
+
+      - name: 4. 執行股市掃描與推播
+        env:
+          LINE_CHANNEL_ACCESS_TOKEN: ${{ secrets.LINE_CHANNEL_ACCESS_TOKEN }}
+          LINE_USER_ID: ${{ secrets.LINE_USER_ID }}
+          WEB_APP_URL: ${{ secrets.WEB_APP_URL }}
+        run: |
+          if [ "${{ github.event_name }}" == "workflow_dispatch" ]; then
+            python main.py --mode "${{ github.event.inputs.mode }}"
+          elif [ "${{ github.event.schedule }}" == "0 0 * * 1-5" ]; then
+            python main.py --mode premarket
+          else
+            python main.py --mode postmarket
+          fi
+
+      - name: 5. 自動將最新歷史資料與網頁 JSON 存回專案
+        run: |
+          git config --local user.email "github-actions[bot]@users.noreply.github.com"
+          git config --local user.name "Sunny Wealth Bot"
+          git add data/ docs/data/ || true
+          git diff --staged --quiet || git commit -m "chore: 自動更新台股掃描與盤前資料"
+          git push
