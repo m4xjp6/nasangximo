@@ -2,19 +2,19 @@
    專屬開運配色：「朝陽暖土・聚財晨光」
    ========================================== */
 :root {
-  --bg-main: #FFFBF4;        /* 晨光奶油白（溫潤厚土主底色） */
-  --bg-card: #FFFFFF;        /* 象牙暖白（卡片乾淨分層） */
-  --bg-soft: #FBF4E9;        /* 暖米淺底（區塊柔和襯底） */
-  --border: #EFE5D8;         /* 溫潤米線框 */
-  --primary-gold: #D99B26;   /* 暖陽琥珀金（招財聚氣主色） */
+  --bg-main: #FFFBF4;
+  --bg-card: #FFFFFF;
+  --bg-soft: #FBF4E9;
+  --border: #EFE5D8;
+  --primary-gold: #D99B26;
   --primary-gold-soft: #FDF3DF;
-  --accent-coral: #E87A5D;   /* 朝陽珊瑚橘（暖火貴人與預警點綴） */
+  --accent-coral: #E87A5D;
   --accent-coral-soft: #FDECE7;
-  --text-main: #3D3028;      /* 深焙可可棕（護眼主文字） */
-  --text-muted: #7D6E63;     /* 柔和灰棕（次要資訊） */
-  --stock-up: #D64545;       /* 暖朱紅（台股上漲） */
+  --text-main: #3D3028;
+  --text-muted: #7D6E63;
+  --stock-up: #D64545;
   --stock-up-soft: #FCEAEA;
-  --stock-down: #2E8B6E;     /* 青玉綠（台股下跌） */
+  --stock-down: #2E8B6E;
   --stock-down-soft: #E7F5F0;
   --shadow: 0 6px 20px rgba(61, 48, 40, 0.06);
   --radius: 18px;
@@ -40,7 +40,6 @@ body {
   margin: 0 auto;
 }
 
-/* 頂部標題區 */
 .hero-header {
   padding: 18px 4px 14px;
 }
@@ -82,7 +81,6 @@ body {
   font-size: 26px;
   font-weight: 800;
   letter-spacing: 0.5px;
-  color: var(--text-main);
 }
 
 .subtitle {
@@ -91,7 +89,6 @@ body {
   margin-top: 4px;
 }
 
-/* 通用卡片 */
 .card {
   background: var(--bg-card);
   border: 1px solid var(--border);
@@ -179,10 +176,9 @@ body {
   border-radius: 10px;
   padding: 10px 12px;
   font-size: 13px;
-  color: var(--text-main);
 }
 
-/* 零股預算配置區塊 */
+/* 零股預算區塊 */
 .budget-input-row {
   display: flex;
   align-items: center;
@@ -211,10 +207,6 @@ body {
   outline: none;
 }
 
-.budget-input-row input:focus {
-  border-color: var(--primary-gold);
-}
-
 .alloc-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -237,11 +229,10 @@ body {
 .alloc-pill .amount {
   font-size: 14px;
   font-weight: 800;
-  color: var(--text-main);
   margin-top: 2px;
 }
 
-/* 全市場掃描資訊與切換分頁 */
+/* 四格分頁列 */
 .scan-summary {
   font-size: 12px;
   color: var(--text-muted);
@@ -253,21 +244,34 @@ body {
 
 .tabs {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
-  margin-bottom: 10px;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  margin-bottom: 12px;
 }
 
 .tab-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
   background: var(--bg-card);
   border: 1px solid var(--border);
   color: var(--text-muted);
-  font-size: 13px;
-  font-weight: 700;
-  padding: 11px 6px;
+  padding: 9px 4px;
   border-radius: 14px;
   cursor: pointer;
   transition: all 0.2s ease;
+}
+
+.tab-title {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.tab-sub {
+  font-size: 11px;
+  opacity: 0.85;
+  margin-top: 1px;
 }
 
 .tab-btn.active {
@@ -283,7 +287,7 @@ body {
   margin: 0 4px 12px;
 }
 
-/* 個股精選卡片 */
+/* 股票卡片共用樣式 */
 .stock-list {
   display: flex;
   flex-direction: column;
@@ -308,7 +312,7 @@ body {
 .stock-title-group {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   flex-wrap: wrap;
 }
 
@@ -316,7 +320,6 @@ body {
   font-size: 13px;
   font-weight: 700;
   background: var(--bg-soft);
-  color: var(--text-main);
   padding: 3px 8px;
   border-radius: 8px;
 }
@@ -360,7 +363,6 @@ body {
 .stock-change.down { background: var(--stock-down-soft); }
 .stock-change.flat { background: var(--bg-soft); }
 
-/* K線與條件標籤 */
 .signal-tags {
   display: flex;
   flex-wrap: wrap;
@@ -377,7 +379,6 @@ body {
   border-radius: 999px;
 }
 
-/* 關鍵數據網格 */
 .metrics-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -403,7 +404,6 @@ body {
   margin-top: 2px;
 }
 
-/* 防守價與零股試算列 */
 .defense-row {
   display: flex;
   justify-content: space-between;
@@ -413,6 +413,7 @@ body {
   padding: 9px 12px;
   margin-bottom: 12px;
   font-size: 13px;
+  gap: 8px;
 }
 
 .defense-price {
@@ -427,9 +428,9 @@ body {
   background: #FFFFFF;
   padding: 3px 9px;
   border-radius: 999px;
+  white-space: nowrap;
 }
 
-/* 快速查核按鈕 */
 .link-row {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -454,6 +455,179 @@ body {
   color: #8C5A10;
 }
 
+/* ==========================================
+   我的庫存專屬樣式
+   ========================================== */
+.holdings-summary-card {
+  background: linear-gradient(135deg, #FFFDF8, #FDF3DF);
+  border-color: #EED9B3;
+}
+
+.privacy-pill {
+  font-size: 11px;
+  font-weight: 700;
+  color: #8C5A10;
+  background: #FFFFFF;
+  border: 1px solid #EED9B3;
+  padding: 3px 9px;
+  border-radius: 999px;
+}
+
+.portfolio-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.pm-cell {
+  background: rgba(255, 255, 255, 0.85);
+  border-radius: 12px;
+  padding: 10px 6px;
+  text-align: center;
+}
+
+.pm-label {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.pm-val {
+  font-size: 14px;
+  font-weight: 800;
+  margin-top: 3px;
+}
+
+.form-grid {
+  display: grid;
+  grid-template-columns: 1.15fr 0.9fr 0.95fr;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.form-field label {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+  margin-bottom: 4px;
+}
+
+.form-field input {
+  width: 100%;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text-main);
+  background: var(--bg-soft);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 9px 10px;
+  outline: none;
+}
+
+.form-field input:focus {
+  border-color: var(--primary-gold);
+  background: #FFFFFF;
+}
+
+.code-preview {
+  font-size: 12px;
+  color: var(--text-muted);
+  margin-bottom: 10px;
+  min-height: 18px;
+}
+
+.submit-btn {
+  width: 100%;
+  background: linear-gradient(135deg, var(--primary-gold), #E6A935);
+  color: #FFFFFF;
+  border: none;
+  border-radius: 12px;
+  padding: 11px;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(217, 155, 38, 0.25);
+}
+
+.text-btn {
+  background: none;
+  border: none;
+  color: var(--accent-coral);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* 持股狀態燈號（出場／續抱提醒） */
+.exit-banner {
+  border-radius: 12px;
+  padding: 9px 12px;
+  margin-bottom: 12px;
+  font-size: 13px;
+  font-weight: 700;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+}
+
+.exit-banner.healthy {
+  background: #EEF7F3;
+  color: #216E56;
+}
+
+.exit-banner.profit {
+  background: var(--primary-gold-soft);
+  color: #8C5A10;
+}
+
+.exit-banner.warn {
+  background: var(--accent-coral-soft);
+  color: #B84228;
+}
+
+.holding-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.mini-action-btn {
+  flex: 1;
+  background: var(--bg-soft);
+  border: 1px solid var(--border);
+  color: var(--text-main);
+  font-size: 12px;
+  font-weight: 700;
+  padding: 7px;
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.mini-action-btn.danger {
+  color: var(--stock-up);
+  background: var(--stock-up-soft);
+  border-color: #F4CFCF;
+}
+
+.backup-bar {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.mini-btn {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 700;
+  padding: 9px;
+  border-radius: 12px;
+  cursor: pointer;
+}
+
 .empty-state {
   text-align: center;
   background: var(--bg-card);
@@ -464,7 +638,6 @@ body {
   font-size: 14px;
 }
 
-/* 底部頁尾 */
 .app-footer {
   text-align: center;
   margin-top: 24px;
