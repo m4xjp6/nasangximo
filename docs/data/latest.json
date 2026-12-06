@@ -1,6 +1,6 @@
 {
   "us_market": {
-    "updated_at": "2026-12-05 17:02",
+    "updated_at": "2026-12-06 18:03",
     "mood": "偏空跳空預警",
     "advice": "費半與台積電 ADR 走弱，台股開盤易有跳空低點。別急著開盤接刀，可等盤中回穩再分批用零股撿好股。",
     "alerts": [
@@ -40,34 +40,30 @@
     ]
   },
   "tw_market": {
-    "trade_date": "2026-12-05",
+    "trade_date": "2026-12-06",
     "total_scanned": 2314,
     "passed_liquidity": 806,
-    "history_days": 1,
-    "stage_label": "暖機啟動模式（已累積 1 日，基本面＋單日K線啟用，滿20日自動升級均線）",
+    "history_days": 2,
+    "stage_label": "冷啟動階段：基本面＋單日 K 線判讀（已累積 2 日，滿 5 日解鎖均線動能）",
     "categories": {
       "dividend_core": [
         {
           "code": "3040",
           "name": "遠見",
           "market": "上市",
-          "category": "dividend_core",
           "close": 21.7,
           "change_pct": -1.59,
           "volume_lots": 659.4,
-          "vol_ratio": 1.0,
           "pe": null,
           "yield_pct": 16.13,
           "pb": 0.98,
           "ma20": null,
-          "ma60": null,
-          "k_val": null,
-          "stop_loss": 20.61,
-          "stop_note": "短線低點防守",
-          "score": 96.8,
+          "stop_loss": 20.43,
+          "stop_note": "1.5xATR防守",
           "signals": [
-            "高殖利率 16.13%"
+            "殖利率 16.1%"
           ],
+          "score": 32.26,
           "links": {
             "yahoo": "https://tw.stock.yahoo.com/quote/3040.TW",
             "goodinfo": "https://goodinfo.tw/tw/StockDetail.asp?STOCK_ID=3040"
@@ -77,24 +73,20 @@
           "code": "3078",
           "name": "僑威",
           "market": "上櫃",
-          "category": "dividend_core",
           "close": 32.05,
           "change_pct": -3.75,
           "volume_lots": 586.7,
-          "vol_ratio": 1.0,
           "pe": 13.19,
           "yield_pct": 12.48,
           "pb": 1.05,
           "ma20": null,
-          "ma60": null,
-          "k_val": null,
-          "stop_loss": 30.45,
-          "stop_note": "短線低點防守",
-          "score": 80.7,
+          "stop_loss": 29.88,
+          "stop_note": "1.5xATR防守",
           "signals": [
-            "高殖利率 12.48%",
-            "本益比合理 (13.2)"
+            "殖利率 12.5%",
+            "本益比 13.2倍"
           ],
+          "score": 26.88,
           "links": {
             "yahoo": "https://tw.stock.yahoo.com/quote/3078.TWO",
             "goodinfo": "https://goodinfo.tw/tw/StockDetail.asp?STOCK_ID=3078"
@@ -104,24 +96,21 @@
           "code": "2614",
           "name": "東森",
           "market": "上市",
-          "category": "dividend_core",
           "close": 11.4,
           "change_pct": 0.44,
           "volume_lots": 768.7,
-          "vol_ratio": 1.0,
           "pe": 7.26,
           "yield_pct": 10.53,
           "pb": 0.83,
           "ma20": null,
-          "ma60": null,
-          "k_val": null,
-          "stop_loss": 10.83,
-          "stop_note": "短線低點防守",
-          "score": 76.1,
+          "stop_loss": 10.88,
+          "stop_note": "1.5xATR防守",
           "signals": [
-            "高殖利率 10.53%",
-            "本益比合理 (7.3)"
+            "殖利率 10.5%",
+            "本益比 7.3倍",
+            "走勢溫和抗震"
           ],
+          "score": 26.36,
           "links": {
             "yahoo": "https://tw.stock.yahoo.com/quote/2614.TW",
             "goodinfo": "https://goodinfo.tw/tw/StockDetail.asp?STOCK_ID=2614"
@@ -130,173 +119,140 @@
       ],
       "value_pullback": [
         {
-          "code": "9941",
-          "name": "裕融",
-          "market": "上市",
-          "category": "value_pullback",
-          "close": 70.7,
-          "change_pct": -0.7,
-          "volume_lots": 1062.6,
-          "vol_ratio": 1.0,
-          "pe": 10.31,
-          "yield_pct": 6.48,
-          "pb": 1.16,
-          "ma20": null,
-          "ma60": null,
-          "k_val": null,
-          "stop_loss": 67.17,
-          "stop_note": "短線低點防守",
-          "score": 51.2,
-          "signals": [
-            "本益比 10.3",
-            "長下影線止跌訊號",
-            "殖利率 6.5%",
-            "低淨值比 (1.16)"
-          ],
-          "links": {
-            "yahoo": "https://tw.stock.yahoo.com/quote/9941.TW",
-            "goodinfo": "https://goodinfo.tw/tw/StockDetail.asp?STOCK_ID=9941"
-          }
-        },
-        {
-          "code": "9938",
-          "name": "百和",
-          "market": "上市",
-          "category": "value_pullback",
-          "close": 30.3,
-          "change_pct": -1.62,
-          "volume_lots": 703.7,
-          "vol_ratio": 1.0,
-          "pe": 11.18,
-          "yield_pct": 9.9,
-          "pb": 0.68,
-          "ma20": null,
-          "ma60": null,
-          "k_val": null,
-          "stop_loss": 28.79,
-          "stop_note": "短線低點防守",
-          "score": 48.8,
-          "signals": [
-            "本益比 11.2",
-            "低估績優整理區",
-            "殖利率 9.9%",
-            "低淨值比 (0.68)"
-          ],
-          "links": {
-            "yahoo": "https://tw.stock.yahoo.com/quote/9938.TW",
-            "goodinfo": "https://goodinfo.tw/tw/StockDetail.asp?STOCK_ID=9938"
-          }
-        },
-        {
-          "code": "6026",
-          "name": "福邦證",
+          "code": "4973",
+          "name": "廣穎",
           "market": "上櫃",
-          "category": "value_pullback",
-          "close": 14.2,
-          "change_pct": -1.39,
-          "volume_lots": 673.4,
-          "vol_ratio": 1.0,
-          "pe": 3.58,
-          "yield_pct": 9.61,
-          "pb": 0.79,
+          "close": 107.5,
+          "change_pct": -0.46,
+          "volume_lots": 723.9,
+          "pe": 3.49,
+          "yield_pct": 0.93,
+          "pb": 1.66,
           "ma20": null,
-          "ma60": null,
-          "k_val": null,
-          "stop_loss": 13.49,
-          "stop_note": "短線低點防守",
-          "score": 48.0,
+          "stop_loss": 99.25,
+          "stop_note": "1.5xATR防守",
           "signals": [
-            "本益比 3.6",
-            "低估績優整理區",
-            "殖利率 9.6%",
-            "低淨值比 (0.79)"
+            "長下影線止跌訊號",
+            "本益比 3.5倍"
           ],
+          "score": 12.75,
           "links": {
-            "yahoo": "https://tw.stock.yahoo.com/quote/6026.TWO",
-            "goodinfo": "https://goodinfo.tw/tw/StockDetail.asp?STOCK_ID=6026"
+            "yahoo": "https://tw.stock.yahoo.com/quote/4973.TWO",
+            "goodinfo": "https://goodinfo.tw/tw/StockDetail.asp?STOCK_ID=4973"
+          }
+        },
+        {
+          "code": "2851",
+          "name": "中再保",
+          "market": "上市",
+          "close": 42.2,
+          "change_pct": 0.24,
+          "volume_lots": 2399.7,
+          "pe": 4.05,
+          "yield_pct": 5.21,
+          "pb": 1.26,
+          "ma20": null,
+          "stop_loss": 39.35,
+          "stop_note": "1.5xATR防守",
+          "signals": [
+            "長下影線止跌訊號",
+            "本益比 4.0倍"
+          ],
+          "score": 12.47,
+          "links": {
+            "yahoo": "https://tw.stock.yahoo.com/quote/2851.TW",
+            "goodinfo": "https://goodinfo.tw/tw/StockDetail.asp?STOCK_ID=2851"
+          }
+        },
+        {
+          "code": "6994",
+          "name": "富威電力",
+          "market": "上市",
+          "close": 17.05,
+          "change_pct": 1.79,
+          "volume_lots": 2605.1,
+          "pe": 5.5,
+          "yield_pct": 3.58,
+          "pb": 0.6,
+          "ma20": null,
+          "stop_loss": 14.13,
+          "stop_note": "1.5xATR防守",
+          "signals": [
+            "長下影線止跌訊號",
+            "本益比 5.5倍"
+          ],
+          "score": 11.75,
+          "links": {
+            "yahoo": "https://tw.stock.yahoo.com/quote/6994.TW",
+            "goodinfo": "https://goodinfo.tw/tw/StockDetail.asp?STOCK_ID=6994"
           }
         }
       ],
       "momentum_swing": [
         {
-          "code": "8054",
-          "name": "安國",
-          "market": "上櫃",
-          "category": "momentum_swing",
-          "close": 68.4,
-          "change_pct": 9.09,
-          "volume_lots": 3185.7,
-          "vol_ratio": 1.0,
-          "pe": null,
-          "yield_pct": 0.0,
-          "pb": 2.6,
+          "code": "1416",
+          "name": "廣豐",
+          "market": "上市",
+          "close": 17.75,
+          "change_pct": 9.91,
+          "volume_lots": 19803.3,
+          "pe": 15.3,
+          "yield_pct": 3.21,
+          "pb": 0.7,
           "ma20": null,
-          "ma60": null,
-          "k_val": null,
-          "stop_loss": 63.56,
-          "stop_note": "短線低點防守",
-          "score": 72.9,
+          "stop_loss": 15.58,
+          "stop_note": "1.5xATR防守",
           "signals": [
-            "實體強紅K表態",
-            "人氣交投活絡 (3185張)"
+            "實體強勢紅 K"
           ],
+          "score": 8.0,
           "links": {
-            "yahoo": "https://tw.stock.yahoo.com/quote/8054.TWO",
-            "goodinfo": "https://goodinfo.tw/tw/StockDetail.asp?STOCK_ID=8054"
+            "yahoo": "https://tw.stock.yahoo.com/quote/1416.TW",
+            "goodinfo": "https://goodinfo.tw/tw/StockDetail.asp?STOCK_ID=1416"
           }
         },
         {
-          "code": "6533",
-          "name": "晶心科",
+          "code": "3051",
+          "name": "力特",
           "market": "上市",
-          "category": "momentum_swing",
-          "close": 248.5,
-          "change_pct": 8.75,
-          "volume_lots": 4731.4,
-          "vol_ratio": 1.0,
-          "pe": null,
-          "yield_pct": null,
-          "pb": 2.84,
+          "close": 19.15,
+          "change_pct": 9.74,
+          "volume_lots": 846.7,
+          "pe": 9.62,
+          "yield_pct": 2.61,
+          "pb": 1.19,
           "ma20": null,
-          "ma60": null,
-          "k_val": null,
-          "stop_loss": 233.64,
-          "stop_note": "短線低點防守",
-          "score": 71.4,
+          "stop_loss": 17.43,
+          "stop_note": "1.5xATR防守",
           "signals": [
-            "實體強紅K表態",
-            "人氣交投活絡 (4731張)"
+            "實體強勢紅 K"
           ],
+          "score": 8.0,
           "links": {
-            "yahoo": "https://tw.stock.yahoo.com/quote/6533.TW",
-            "goodinfo": "https://goodinfo.tw/tw/StockDetail.asp?STOCK_ID=6533"
+            "yahoo": "https://tw.stock.yahoo.com/quote/3051.TW",
+            "goodinfo": "https://goodinfo.tw/tw/StockDetail.asp?STOCK_ID=3051"
           }
         },
         {
-          "code": "3714",
-          "name": "富采",
+          "code": "3356",
+          "name": "奇偶",
           "market": "上市",
-          "category": "momentum_swing",
-          "close": 86.5,
-          "change_pct": 8.67,
-          "volume_lots": 10311.8,
-          "vol_ratio": 1.0,
-          "pe": 21.79,
-          "yield_pct": 1.04,
-          "pb": 0.83,
+          "close": 64.3,
+          "change_pct": 9.91,
+          "volume_lots": 1089.2,
+          "pe": 4.42,
+          "yield_pct": 5.44,
+          "pb": 1.55,
           "ma20": null,
-          "ma60": null,
-          "k_val": null,
-          "stop_loss": 79.4,
-          "stop_note": "短線低點防守",
-          "score": 71.0,
+          "stop_loss": 57.25,
+          "stop_note": "1.5xATR防守",
           "signals": [
-            "實體強紅K表態",
-            "人氣交投活絡 (10311張)"
+            "實體強勢紅 K"
           ],
+          "score": 8.0,
           "links": {
-            "yahoo": "https://tw.stock.yahoo.com/quote/3714.TW",
-            "goodinfo": "https://goodinfo.tw/tw/StockDetail.asp?STOCK_ID=3714"
+            "yahoo": "https://tw.stock.yahoo.com/quote/3356.TW",
+            "goodinfo": "https://goodinfo.tw/tw/StockDetail.asp?STOCK_ID=3356"
           }
         }
       ]
@@ -330,5 +286,5 @@
     "stock_up": "#D64545",
     "stock_down": "#2E8B6E"
   },
-  "last_system_run": "2026-12-05 17:03:12"
+  "last_system_run": "2026-12-06 18:03:40"
 }
