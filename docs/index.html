@@ -5,14 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>♻️ 晨光聚財｜台股智慧雷達</title>
 
-  <!-- 手機 PWA App 設定（加入 iPhone 主畫面後可全螢幕開啟） -->
   <link rel="manifest" href="./manifest.json" />
   <meta name="theme-color" content="#FFFBF4" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-  <meta name="apple-mobile-web-app-title" content="晨光聚財" />
+  <meta name="apple-mobile-web-app-title" content="♻️ 晨光聚財" />
 
-  <!-- 專屬晨光暖陽圖示 -->
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='24' fill='%23FFFBF4'/><circle cx='50' cy='50' r='26' fill='%23D99B26'/><circle cx='50' cy='50' r='16' fill='%23E87A5D'/></svg>" />
   <link rel="stylesheet" href="./style.css" />
 </head>
@@ -24,7 +22,7 @@
         <span class="lucky-badge">☀️ 朝陽暖土・平安聚財</span>
         <button id="refreshBtn" class="icon-btn" title="重新整理最新資料">↻ 更新</button>
       </div>
-      <h1>♻️ 晨光聚財雷達</h1>
+      <h1>晨光聚財雷達</h1>
       <p id="systemStatus" class="subtitle">正在讀取最新市場資料...</p>
     </header>
 
@@ -51,27 +49,100 @@
       <div id="allocationSummary" class="alloc-grid"></div>
     </section>
 
-    <!-- 3. 台股全市場掃描概況與三大策略分頁 -->
+    <!-- 3. 全市場掃描與四大分頁（含我的庫存） -->
     <section class="market-section">
       <div class="scan-summary" id="scanSummary"></div>
 
       <div class="tabs" role="tablist">
-        <button class="tab-btn active" data-cat="dividend_core">🛡️ 領息 50%</button>
-        <button class="tab-btn" data-cat="value_pullback">💎 拉回 30%</button>
-        <button class="tab-btn" data-cat="momentum_swing">🚀 波段 20%</button>
+        <button class="tab-btn active" data-cat="dividend_core">
+          <span class="tab-title">🛡️ 領息</span>
+          <span class="tab-sub">50%</span>
+        </button>
+        <button class="tab-btn" data-cat="value_pullback">
+          <span class="tab-title">💎 拉回</span>
+          <span class="tab-sub">30%</span>
+        </button>
+        <button class="tab-btn" data-cat="momentum_swing">
+          <span class="tab-title">🚀 波段</span>
+          <span class="tab-sub">20%</span>
+        </button>
+        <button class="tab-btn" data-cat="my_holdings">
+          <span class="tab-title">💼 庫存</span>
+          <span class="tab-sub" id="holdingCountBadge">0 檔</span>
+        </button>
       </div>
 
-      <div id="categoryDesc" class="category-desc"></div>
-      <div id="stockList" class="stock-list">
-        <div class="empty-state">正在為你整理今日精選標的...</div>
+      <!-- 選股雷達清單區 -->
+      <div id="radarPanel">
+        <div id="categoryDesc" class="category-desc"></div>
+        <div id="stockList" class="stock-list">
+          <div class="empty-state">正在為你整理今日精選標的...</div>
+        </div>
+      </div>
+
+      <!-- 我的庫存專屬分頁 -->
+      <div id="holdingsPanel" style="display: none;">
+        <!-- 庫存總覽暖金卡 -->
+        <div class="card holdings-summary-card">
+          <div class="card-header">
+            <h2>💼 我的私密庫存總覽</h2>
+            <span class="privacy-pill">🔒 僅存本機</span>
+          </div>
+          <div class="portfolio-metrics">
+            <div class="pm-cell">
+              <div class="pm-label">總投入成本</div>
+              <div class="pm-val" id="totalCostVal">$0</div>
+            </div>
+            <div class="pm-cell">
+              <div class="pm-label">最新總市值</div>
+              <div class="pm-val" id="totalMarketVal">$0</div>
+            </div>
+            <div class="pm-cell">
+              <div class="pm-label">預估未實現損益</div>
+              <div class="pm-val" id="totalPnlVal">$0 (0.0%)</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 新增／加碼持股表單 -->
+        <form id="holdingForm" class="card holding-form">
+          <div class="card-header">
+            <h2 id="formTitle">➕ 記錄已買入股票（零股）</h2>
+            <button type="button" id="cancelEditBtn" class="text-btn" style="display:none;">取消編輯</button>
+          </div>
+          <div class="form-grid">
+            <div class="form-field">
+              <label for="hCode">股票代號</label>
+              <input id="hCode" type="text" inputmode="text" placeholder="如 2330 或 00878" required autocomplete="off" />
+            </div>
+            <div class="form-field">
+              <label for="hShares">持有股數</label>
+              <input id="hShares" type="number" inputmode="numeric" placeholder="如 50" min="1" step="1" required />
+            </div>
+            <div class="form-field">
+              <label for="hCost">買進均價</label>
+              <input id="hCost" type="number" inputmode="decimal" placeholder="如 22.5" min="0.01" step="0.01" required />
+            </div>
+          </div>
+          <div id="codePreview" class="code-preview">輸入代號會自動對照最新收盤價與防守點</div>
+          <button type="submit" id="saveHoldingBtn" class="submit-btn">＋ 加入 / 加碼合併計算均價</button>
+        </form>
+
+        <!-- 持股明細卡片清單 -->
+        <div id="holdingsList" class="stock-list"></div>
+
+        <!-- 本機備份／還原小工具 -->
+        <div class="backup-bar">
+          <button type="button" id="exportHoldingsBtn" class="mini-btn">📋 複製庫存備份</button>
+          <button type="button" id="importHoldingsBtn" class="mini-btn">📥 貼上還原庫存</button>
+        </div>
       </div>
     </section>
 
-    <!-- 底部免責聲明與暖心祝語 -->
     <footer class="app-footer">
       <p>✨ 穩健紀律・好運常伴・平安健康快樂 ✨</p>
       <p class="disclaimer">
-        本工具僅依公開行情進行客觀技術與基本面條件篩選，作為個人研究輔助，不構成任何投資買賣建議。投資具市場風險，零股布局請依自身風險承受度獨立判斷。
+        本工具僅依公開行情進行客觀技術與基本面條件篩選，作為個人研究輔助，不構成任何投資買賣建議。庫存資料僅儲存在您的手機瀏覽器中，不會上傳至公開伺服器。
       </p>
     </footer>
   </div>
