@@ -1,336 +1,327 @@
 # -*- coding: utf-8 -*-
 """
 專家選股師 (strategy_engine.py)
-負責四層漏斗排雷、K 線型態與技術指標計算、三大策略分類評分（5:3:2）與防守價位計算。
+負責：
+1. 計算均線、ATR 防守價、短線動能與 K 線型態（支援冷啟動與多階段自動解鎖）
+2. 輸出全市場輕量報價檔 (docs/data/quotes.json)，供網頁「我的庫存」即時查價與出場監控
+3. 執行四層漏斗，產出 5:3:2 三大策略每日精選名單
 """
 
+import json
+import os
 import numpy as np
 import pandas as pd
 import config
 
 
-def _calc_technical_indicators(hist_df: pd.DataFrame) -> pd.DataFrame:
-    """
-    針對全市場歷史資料批次計算：
-    - 單日 K 線特徵（漲跌幅、實體比例、上下影線比例）
-    - 均線（MA5、MA20、MA60，資料天數足夠時自動啟用）
-    - 5 日均量與量能放大倍數
-    - 簡易 KD(9) 與 ATR(14) 波動幅度
-    - 經典多頭 K 線訊號（長下影線止跌、帶量紅吞噬、實體強紅 K）
-    """
-    df = hist_df.sort_values(["code", "date"]).copy()
-    rules = config.SCREENING_RULES
-
-    # 計算前一日數值（供判斷漲跌幅與雙日 K 線如「紅吞噬」）
-    grp = df.groupby("code")
-    df["prev_close"] = grp["close"].shift(1)
-    df["prev_open"] = grp["open"].shift(1)
-
-    # 若無前一日資料（剛建庫第一天），用當日 close - change 反推昨收
-    df["prev_close"] = df["prev_close"].fillna(df["close"] - df["change"])
-    df["change_pct"] = np.where(
-        df["prev_close"] > 0,
-        ((df["close"] - df["prev_close"]) / df["prev_close"]) * 100,
-        0.0,
-    ).round(2)
-
-    # K 棒幾何結構計算
-    full_range = (df["high"] - df["low"]).replace(0, np.nan)
-    body = (df["close"] - df["open"]).abs()
-    lower_shadow = np.minimum(df["open"], df["close"]) - df["low"]
-    upper_shadow = df["high"] - np.maximum(df["open"], df["close"])
-
-    df["is_red_k"] = df["close"] > df["open"]
-    df["body_ratio"] = (body / full_range).fillna(0.0)
-    df["lower_shadow_ratio"] = (lower_shadow / full_range).fillna(0.0)
-    df["upper_shadow_ratio"] = (upper_shadow / full_range).fillna(0.0)
-
-    # 均線與量能（滾動計算）
-    df["ma5"] = grp["close"].transform(lambda s: s.rolling(rules["ma_short"], min_periods=5).mean())
-    df["ma20"] = grp["close"].transform(lambda s: s.rolling(rules["ma_mid"], min_periods=20).mean())
-    df["ma60"] = grp["close"].transform(lambda s: s.rolling(rules["ma_long"], min_periods=60).mean())
-    df["vol_ma5"] = grp["volume_lots"].transform(lambda s: s.rolling(5, min_periods=1).mean())
-    df["vol_ratio"] = np.where(df["vol_ma5"] > 0, df["volume_lots"] / df["vol_ma5"], 1.0).round(2)
-
-    # 簡易 RSV / K 值（滿 9 天自動啟用）
-    low9 = grp["low"].transform(lambda s: s.rolling(9, min_periods=9).min())
-    high9 = grp["high"].transform(lambda s: s.rolling(9, min_periods=9).max())
-    rsv = np.where((high9 - low9) > 0, (df["close"] - low9) / (high9 - low9) * 100, np.nan)
-    df["rsv9"] = rsv
-    df["k_val"] = grp["rsv9"].transform(lambda s: s.ewm(com=2, adjust=False).mean())
-    df["d_val"] = grp["k_val"].transform(lambda s: s.ewm(com=2, adjust=False).mean())
-
-    # ATR(14) 平均真實波幅（用來算科學停損防守價）
-    tr1 = df["high"] - df["low"]
-    tr2 = (df["high"] - df["prev_close"]).abs()
-    tr3 = (df["low"] - df["prev_close"]).abs()
-    df["tr"] = np.maximum(tr1, np.maximum(tr2, tr3))
-    df["atr14"] = grp["tr"].transform(lambda s: s.rolling(14, min_periods=5).mean())
-
-    # 單日與雙日 K 線型態標籤
-    # 1. 長下影線止跌（下影線佔整根 K 棒 >= 45%，代表低檔有買盤承接）
-    df["pat_hammer"] = (df["lower_shadow_ratio"] >= 0.45) & (df["close"] >= df["open"] * 0.995)
-    # 2. 實體強紅 K（紅 K 且實體佔比 >= 60%，漲幅 > 1.5%）
-    df["pat_strong_red"] = df["is_red_k"] & (df["body_ratio"] >= 0.60) & (df["change_pct"] >= 1.5)
-    # 3. 紅吞噬（前一天黑 K，今天紅 K 完整包住前一天實體）
-    df["pat_engulfing"] = (
-        df["prev_open"].notna()
-        & (df["prev_close"] < df["prev_open"])
-        & df["is_red_k"]
-        & (df["open"] <= df["prev_close"])
-        & (df["close"] >= df["prev_open"])
-    )
-
-    return df
+def _safe_float(val, digits=2):
+    """安全轉換為 Python float，避免 NaN 造成 JSON 錯誤"""
+    if val is None or pd.isna(val):
+        return None
+    return round(float(val), digits)
 
 
-def _build_stock_card(row: pd.Series, category_key: str, reasons: list, score: float) -> dict:
-    """將篩選出的單檔股票整理成乾淨卡片資料（供 LINE 與網頁共用）"""
-    code = str(row["code"])
-    close = float(row["close"])
-    atr = row["atr14"] if pd.notna(row.get("atr14")) else None
+def _export_quotes_json(latest_df: pd.DataFrame, trade_date: str):
+    """輸出全市場收盤報價與防守價給「我的庫存」分頁使用"""
+    out_dir = os.path.dirname(config.PATHS["web_data_json"]) or "docs/data"
+    os.makedirs(out_dir, exist_ok=True)
+    quotes_path = os.path.join(out_dir, "quotes.json")
 
-    # 計算參考防守價（優先用 1.5 倍 ATR；資料未滿 5 天時用當日低點與 -5% 較保守值）
-    if atr and atr > 0:
-        stop_loss = round(close - atr * config.SCREENING_RULES["atr_stop_multiplier"], 2)
-        stop_note = "1.5×ATR 波動防守"
-    else:
-        stop_loss = round(min(float(row["low"]) * 0.99, close * 0.95), 2)
-        stop_note = "短線低點防守"
+    quotes = {}
+    for _, row in latest_df.iterrows():
+        code = str(row["code"]).strip()
+        quotes[code] = {
+            "n": str(row["name"]).strip(),
+            "m": str(row["market"]).strip(),
+            "c": _safe_float(row["close"], 2),
+            "p": _safe_float(row["change_pct"], 2) or 0.0,
+            "ma20": _safe_float(row.get("ma20"), 2),
+            "sl": _safe_float(row.get("stop_loss"), 2),
+            "sn": str(row.get("stop_note", "")),
+        }
 
-    # Yahoo 股市與 Goodinfo 快速查核連結
-    yahoo_suffix = ".TW" if row.get("market") == "上市" else ".TWO"
-    yahoo_url = f"https://tw.stock.yahoo.com/quote/{code}{yahoo_suffix}"
-    goodinfo_url = f"https://goodinfo.tw/tw/StockDetail.asp?STOCK_ID={code}"
+    payload = {
+        "trade_date": trade_date,
+        "count": len(quotes),
+        "quotes": quotes,
+    }
+    with open(quotes_path, "w", encoding="utf-8") as f:
+        json.dump(payload, f, ensure_ascii=False, separators=(",", ":"))
+    print(f"[報價資料庫] 已輸出全市場 {len(quotes)} 檔報價至 {quotes_path}")
+
+
+def _build_stock_item(row: pd.Series, signals: list, score: float) -> dict:
+    """整理單檔精選股票的輸出格式"""
+    code = str(row["code"]).strip()
+    market = str(row["market"]).strip()
+    yahoo_suffix = ".TWO" if market == "上櫃" else ".TW"
 
     return {
         "code": code,
-        "name": str(row["name"]),
-        "market": str(row.get("market", "")),
-        "category": category_key,
-        "close": round(close, 2),
-        "change_pct": round(float(row["change_pct"]), 2),
-        "volume_lots": round(float(row["volume_lots"]), 1),
-        "vol_ratio": round(float(row["vol_ratio"]), 2),
-        "pe": round(float(row["pe"]), 2) if pd.notna(row.get("pe")) else None,
-        "yield_pct": round(float(row["yield_pct"]), 2) if pd.notna(row.get("yield_pct")) else None,
-        "pb": round(float(row["pb"]), 2) if pd.notna(row.get("pb")) else None,
-        "ma20": round(float(row["ma20"]), 2) if pd.notna(row.get("ma20")) else None,
-        "ma60": round(float(row["ma60"]), 2) if pd.notna(row.get("ma60")) else None,
-        "k_val": round(float(row["k_val"]), 1) if pd.notna(row.get("k_val")) else None,
-        "stop_loss": stop_loss,
-        "stop_note": stop_note,
-        "score": round(float(score), 1),
-        "signals": reasons,
+        "name": str(row["name"]).strip(),
+        "market": market,
+        "close": _safe_float(row["close"], 2),
+        "change_pct": _safe_float(row["change_pct"], 2) or 0.0,
+        "volume_lots": _safe_float(row["volume_lots"], 1) or 0.0,
+        "pe": _safe_float(row.get("pe"), 2),
+        "yield_pct": _safe_float(row.get("yield_pct"), 2),
+        "pb": _safe_float(row.get("pb"), 2),
+        "ma20": _safe_float(row.get("ma20"), 2),
+        "stop_loss": _safe_float(row["stop_loss"], 2),
+        "stop_note": str(row["stop_note"]),
+        "signals": signals,
+        "score": round(float(score), 2),
         "links": {
-            "yahoo": yahoo_url,
-            "goodinfo": goodinfo_url,
+            "yahoo": f"https://tw.stock.yahoo.com/quote/{code}{yahoo_suffix}",
+            "goodinfo": f"https://goodinfo.tw/tw/StockDetail.asp?STOCK_ID={code}",
         },
     }
 
 
 def run_screening(hist_df: pd.DataFrame) -> dict:
-    """執行台股全市場四層漏斗掃描，回傳三大策略（5:3:2）的 Top 精選名單"""
-    if hist_df.empty:
-        return {"error": "尚無台股行情資料", "categories": {}}
+    """執行台股全市場指標計算、報價輸出與 5:3:2 選股"""
+    if hist_df is None or hist_df.empty:
+        return {"error": "歷史資料為空，無法進行選股掃描。"}
 
     rules = config.SCREENING_RULES
-    top_n = rules["top_n_per_category"]
+    df = hist_df.copy()
 
-    # 計算技術指標並取出「最新一個交易日」快照
-    enriched = _calc_technical_indicators(hist_df)
-    latest_date = enriched["date"].max()
-    total_days = int(enriched["date"].nunique())
-    today = enriched[enriched["date"] == latest_date].copy()
-    total_scanned = len(today)
+    # 確保數值欄位格式正確
+    num_cols = ["open", "high", "low", "close", "change", "volume_lots", "pe", "yield_pct", "pb"]
+    for col in num_cols:
+        if col in df.columns:
+            df[col] = pd.to_numeric(df[col], errors="coerce")
 
-    # 判斷目前指標解鎖階段（友善提示使用者）
-    if total_days >= 60:
-        stage_label = f"完整專家模式（已累積 {total_days} 日，全均線＋KD＋K線啟用）"
-    elif total_days >= 20:
-        stage_label = f"進階波段模式（已累積 {total_days} 日，月線＋KD＋K線啟用）"
+    df = df.dropna(subset=["close"]).sort_values(["code", "date"]).reset_index(drop=True)
+    unique_dates = sorted(df["date"].unique())
+    num_days = len(unique_dates)
+    trade_date = str(unique_dates[-1])
+
+    # 計算漲跌幅
+    df["change"] = df["change"].fillna(0.0)
+    prev_price = df["close"] - df["change"]
+    df["change_pct"] = np.where(prev_price > 0, (df["change"] / prev_price) * 100.0, 0.0)
+
+    # 依個股分組計算均線、量能、ATR 與短線 RSV
+    g = df.groupby("code", sort=False)
+    df["ma5"] = g["close"].transform(lambda s: s.rolling(rules["ma_short"], min_periods=rules["ma_short"]).mean())
+    df["ma20"] = g["close"].transform(lambda s: s.rolling(rules["ma_mid"], min_periods=rules["ma_mid"]).mean())
+    df["ma60"] = g["close"].transform(lambda s: s.rolling(rules["ma_long"], min_periods=rules["ma_long"]).mean())
+    df["vol_ma5"] = g["volume_lots"].transform(lambda s: s.rolling(5, min_periods=1).mean())
+
+    prev_close = g["close"].shift(1)
+    df["prev_open"] = g["open"].shift(1)
+    df["prev_close"] = prev_close
+
+    tr1 = df["high"] - df["low"]
+    tr2 = (df["high"] - prev_close).abs()
+    tr3 = (df["low"] - prev_close).abs()
+    df["tr"] = pd.concat([tr1, tr2, tr3], axis=1).max(axis=1)
+    df["atr"] = df.groupby("code", sort=False)["tr"].transform(lambda s: s.rolling(14, min_periods=1).mean())
+
+    low9 = g["low"].transform(lambda s: s.rolling(9, min_periods=5).min())
+    high9 = g["high"].transform(lambda s: s.rolling(9, min_periods=5).max())
+    denom = (high9 - low9).replace(0, np.nan)
+    df["rsv"] = ((df["close"] - low9) / denom * 100.0).clip(0, 100)
+
+    # 只取出最新交易日進行報價輸出與選股
+    latest_df = df[df["date"] == trade_date].copy()
+    total_scanned = len(latest_df)
+
+    # 計算每一檔的參考防守停損價
+    atr_mult = rules.get("atr_stop_multiplier", 1.5)
+    stop_losses = []
+    stop_notes = []
+    for _, row in latest_df.iterrows():
+        c = float(row["close"])
+        ma20 = row.get("ma20")
+        atr = row.get("atr")
+
+        if pd.notna(ma20) and c >= ma20 and ma20 >= c * 0.88:
+            stop_losses.append(round(float(ma20) * 0.98, 2))
+            stop_notes.append("月線下方2%")
+        elif pd.notna(atr) and atr > 0 and num_days >= 2:
+            stop_losses.append(round(max(0.01, c - atr_mult * float(atr)), 2))
+            stop_notes.append(f"{atr_mult}xATR防守")
+        else:
+            stop_losses.append(round(c * 0.95, 2))
+            stop_notes.append("收盤價-5%防守")
+
+    latest_df["stop_loss"] = stop_losses
+    latest_df["stop_note"] = stop_notes
+
+    # 輸出全市場報價給「我的庫存」分頁
+    _export_quotes_json(latest_df, trade_date)
+
+    # 判斷系統資料累積階段
+    if num_days < 5:
+        stage_label = f"冷啟動階段：基本面＋單日 K 線判讀（已累積 {num_days} 日，滿 5 日解鎖均線動能）"
+    elif num_days < 20:
+        stage_label = f"成長階段：基本面＋週線／RSV 動能（已累積 {num_days} 日，滿 20 日解鎖月線支撐）"
+    elif num_days < 60:
+        stage_label = f"進階階段：月線支撐＋K 線型態（已累積 {num_days} 日，滿 60 日解鎖季線多空濾網）"
     else:
-        stage_label = f"暖機啟動模式（已累積 {total_days} 日，基本面＋單日K線啟用，滿20日自動升級均線）"
+        stage_label = f"完全體模式：季線多空＋月線支撐＋K 線共振（已累積 {num_days} 日）"
 
-    # ==========================================
-    # 第一層漏斗：排雷與流動性過濾
-    # ==========================================
-    liquid = today[
-        (today["close"] >= rules["min_price"])
-        & (today["volume_lots"] >= rules["min_volume_lots"])
+    # 第一層漏斗：排雷與流動性篩選（保留高價績優股，適合零股買進）
+    liquid_df = latest_df[
+        (latest_df["close"] >= rules["min_price"])
+        & (latest_df["vol_ma5"] >= rules["min_volume_lots"])
     ].copy()
+    passed_liquidity = len(liquid_df)
 
-    results = {
-        "dividend_core": [],
-        "value_pullback": [],
-        "momentum_swing": [],
-    }
-    used_codes = set()  # 避免同一檔重複出現在多個分類
+    dividend_picks = []
+    value_picks = []
+    momentum_picks = []
 
-    # ==========================================
-    # 策略一（50% 安心底座）：穩健領息型
-    # ==========================================
-    div_candidates = []
-    for _, row in liquid.iterrows():
+    for _, row in liquid_df.iterrows():
+        o = float(row["open"])
+        h = float(row["high"])
+        l = float(row["low"])
+        c = float(row["close"])
+        chg_pct = float(row["change_pct"])
+        vol = float(row["volume_lots"])
+        vol_ma5 = float(row["vol_ma5"]) if pd.notna(row["vol_ma5"]) and row["vol_ma5"] > 0 else vol
+        vol_ratio = vol / vol_ma5 if vol_ma5 > 0 else 1.0
+
+        pe = row.get("pe")
         yld = row.get("yield_pct")
-        pe = row.get("pe")
-        if pd.isna(yld) or yld < rules["dividend_min_yield"]:
-            continue
-        if pd.notna(pe) and (pe <= 0 or pe > rules["dividend_max_pe"]):
-            continue
-
-        score = yld * 6.0  # 殖利率核心分數
-        reasons = [f"高殖利率 {yld:.2f}%"]
-
-        if pd.notna(pe):
-            score += max(0, (rules["dividend_max_pe"] - pe)) * 1.2
-            reasons.append(f"本益比合理 ({pe:.1f})")
-        if row["pat_hammer"]:
-            score += 12
-            reasons.append("長下影線低檔承接")
-        if row["pat_engulfing"]:
-            score += 15
-            reasons.append("紅吞噬轉強")
-        if pd.notna(row["ma60"]) and row["close"] >= row["ma60"]:
-            score += 10
-            reasons.append("站穩季線多頭")
-        if pd.notna(row["k_val"]) and row["k_val"] <= 35:
-            score += 10
-            reasons.append(f"KD低檔區 (K={row['k_val']:.0f})")
-
-        # 避免追高當日已暴漲 > 6% 的定存股
-        if row["change_pct"] > 6.0:
-            score -= 15
-
-        div_candidates.append((score, row, reasons))
-
-    div_candidates.sort(key=lambda x: x[0], reverse=True)
-    for score, row, reasons in div_candidates:
-        if len(results["dividend_core"]) >= top_n:
-            break
-        results["dividend_core"].append(_build_stock_card(row, "dividend_core", reasons, score))
-        used_codes.add(row["code"])
-
-    # ==========================================
-    # 策略二（30% 潛力主力）：價值拉回型（黑馬撿便宜）
-    # ==========================================
-    val_candidates = []
-    for _, row in liquid.iterrows():
-        if row["code"] in used_codes:
-            continue
-        pe = row.get("pe")
         pb = row.get("pb")
-        # 需具備基本面獲利能力（本益比為正且未過熱）
-        if pd.isna(pe) or pe <= 0 or pe > rules["value_max_pe"]:
-            continue
-        if pd.notna(pb) and pb > rules["value_max_pb"]:
-            continue
+        ma5 = row.get("ma5")
+        ma20 = row.get("ma20")
+        ma60 = row.get("ma60")
+        rsv = row.get("rsv")
+        prev_o = row.get("prev_open")
+        prev_c = row.get("prev_close")
 
+        # 單日 K 線型態判讀
+        candle_range = max(h - l, 0.0001)
+        body = abs(c - o)
+        lower_shadow = min(o, c) - l
+        is_red = c > o
+        has_long_lower_shadow = (lower_shadow / candle_range) >= 0.40 and (lower_shadow >= body)
+        is_strong_red = is_red and (body / candle_range) >= 0.55 and chg_pct >= 1.5
+        is_bullish_engulfing = (
+            pd.notna(prev_o)
+            and pd.notna(prev_c)
+            and prev_c < prev_o
+            and is_red
+            and c >= prev_o
+            and o <= prev_c
+        )
+
+        # ------------------------------------------
+        # 策略 1：穩健領息型 (50%)
+        # ------------------------------------------
+        if pd.notna(yld) and yld >= rules["dividend_min_yield"]:
+            if pd.isna(pe) or (0 < pe <= rules["dividend_max_pe"]):
+                sigs = [f"殖利率 {yld:.1f}%"]
+                score = float(yld) * 2.0
+
+                if pd.notna(pe) and pe > 0:
+                    sigs.append(f"本益比 {pe:.1f}倍")
+                    score += max(0, (rules["dividend_max_pe"] - pe) * 0.4)
+                if pd.notna(ma60) and c >= ma60:
+                    sigs.append("站穩季線多頭")
+                    score += 3.0
+                if has_long_lower_shadow:
+                    sigs.append("長下影線承接")
+                    score += 2.0
+                elif -1.5 <= chg_pct <= 2.0:
+                    sigs.append("走勢溫和抗震")
+                    score += 1.0
+
+                dividend_picks.append(_build_stock_item(row, sigs, score))
+
+        # ------------------------------------------
+        # 策略 2：價值拉回型 (30%)
+        # ------------------------------------------
+        val_ok = (
+            (pd.notna(pe) and 0 < pe <= rules["value_max_pe"])
+            and (pd.isna(pb) or pb <= rules["value_max_pb"])
+        )
+        if val_ok:
+            sigs = []
+            score = (rules["value_max_pe"] - float(pe)) * 0.5
+
+            if pd.notna(ma60) and pd.notna(ma20):
+                near_ma20 = (ma20 * 0.97) <= c <= (ma20 * 1.03)
+                if c >= ma60 and near_ma20:
+                    sigs.append("多頭回測月線支撐")
+                    score += 6.0
+            elif pd.notna(ma20):
+                if (ma20 * 0.97) <= c <= (ma20 * 1.03):
+                    sigs.append("回測月線支撐")
+                    score += 4.0
+
+            if pd.notna(rsv) and rsv <= 30:
+                sigs.append(f"短線超賣區 (RSV {rsv:.0f})")
+                score += 4.0
+            if has_long_lower_shadow:
+                sigs.append("長下影線止跌訊號")
+                score += 4.5
+            if is_bullish_engulfing:
+                sigs.append("紅吞噬反轉型態")
+                score += 5.0
+            if not sigs and -3.5 <= chg_pct <= -0.5 and (pd.notna(yld) and yld >= 3.0):
+                sigs.append("績優股短線拉回")
+                score += 2.5
+
+            if sigs:
+                sigs.append(f"本益比 {pe:.1f}倍")
+                value_picks.append(_build_stock_item(row, sigs, score))
+
+        # ------------------------------------------
+        # 策略 3：強勢波段型 (20%)
+        # ------------------------------------------
+        sigs = []
         score = 0.0
-        reasons = [f"本益比 {pe:.1f}"]
+        if chg_pct >= 2.0 and is_red:
+            if is_strong_red:
+                sigs.append("實體強勢紅 K")
+                score += 4.0
+            if is_bullish_engulfing:
+                sigs.append("帶量紅吞噬")
+                score += 4.5
+            if vol_ratio >= 1.5:
+                sigs.append(f"量能放大 {vol_ratio:.1f}倍")
+                score += min(vol_ratio * 2.0, 6.0)
+            if pd.notna(ma5) and pd.notna(ma20) and c > ma5 > ma20:
+                sigs.append("短中期均線多頭排列")
+                score += 4.0
+            elif pd.notna(ma5) and c > ma5:
+                sigs.append("站上週線轉強")
+                score += 2.0
 
-        # 技術面：抓「拉回支撐」或「止跌 K 線」
-        has_k_signal = False
-        if row["pat_hammer"]:
-            score += 25
-            reasons.append("長下影線止跌訊號")
-            has_k_signal = True
-        if row["pat_engulfing"]:
-            score += 28
-            reasons.append("紅吞噬反轉K棒")
-            has_k_signal = True
+            if sigs and (score >= 4.0 or chg_pct >= 3.0):
+                score += min(chg_pct, 8.0) * 0.5
+                momentum_picks.append(_build_stock_item(row, sigs, score))
 
-        # 若已有月線/季線，偏好「季線之上、回測月線附近」
-        if pd.notna(row["ma20"]):
-            dist_ma20 = (row["close"] - row["ma20"]) / row["ma20"] * 100
-            if -3.0 <= dist_ma20 <= 2.5:
-                score += 22
-                reasons.append("回測月線支撐區")
-                has_k_signal = True
-        if pd.notna(row["ma60"]) and row["close"] >= row["ma60"]:
-            score += 12
-            reasons.append("大方向站穩季線")
-        if pd.notna(row["k_val"]) and row["k_val"] <= 30:
-            score += 18
-            reasons.append(f"KD超賣低檔 (K={row['k_val']:.0f})")
-            has_k_signal = True
+    # 依評分由高到低排序，取各類別前 N 名（避免重複入選）
+    top_n = rules.get("top_n_per_category", 3)
+    used_codes = set()
 
-        # 暖機期輔助：如果剛建庫還沒滿 20 天，挑選微幅拉回或平盤整理且具殖利率的好股
-        if not has_k_signal and total_days < 20 and (-2.5 <= row["change_pct"] <= 1.5):
-            score += 14
-            reasons.append("低估績優整理區")
-            has_k_signal = True
-
-        if not has_k_signal:
-            continue
-
-        if pd.notna(row.get("yield_pct")) and row["yield_pct"] >= 3.0:
-            score += row["yield_pct"] * 2.5
-            reasons.append(f"殖利率 {row['yield_pct']:.1f}%")
-        if pd.notna(pb) and pb < 1.5:
-            score += 10
-            reasons.append(f"低淨值比 ({pb:.2f})")
-
-        val_candidates.append((score, row, reasons))
-
-    val_candidates.sort(key=lambda x: x[0], reverse=True)
-    for score, row, reasons in val_candidates:
-        if len(results["value_pullback"]) >= top_n:
-            break
-        results["value_pullback"].append(_build_stock_card(row, "value_pullback", reasons, score))
-        used_codes.add(row["code"])
-
-    # ==========================================
-    # 策略三（20% 靈活衛星）：強勢波段型（帶量轉強）
-    # ==========================================
-    mom_candidates = []
-    for _, row in liquid.iterrows():
-        if row["code"] in used_codes:
-            continue
-        # 強勢波段需收紅且有明確漲勢，排除漲停鎖死買不到的標的 (>9.5%)
-        if not (1.5 <= row["change_pct"] <= 9.2 and row["is_red_k"]):
-            continue
-
-        score = row["change_pct"] * 4.5
-        reasons = []
-
-        if row["pat_strong_red"]:
-            score += 20
-            reasons.append("實體強紅K表態")
-        if row["pat_engulfing"]:
-            score += 22
-            reasons.append("帶量紅吞噬突破")
-        if row["vol_ratio"] >= 1.5:
-            score += min(row["vol_ratio"] * 8, 25)
-            reasons.append(f"量能放大 {row['vol_ratio']:.1f}倍")
-        elif row["volume_lots"] >= 2000:
-            score += 12
-            reasons.append(f"人氣交投活絡 ({int(row['volume_lots'])}張)")
-
-        if pd.notna(row["ma20"]) and row["close"] > row["ma20"]:
-            score += 12
-            reasons.append("站上月線轉強")
-        if pd.notna(row["ma5"]) and pd.notna(row["ma20"]) and row["ma5"] > row["ma20"]:
-            score += 10
-            reasons.append("短均線多頭排列")
-
-        if not reasons:
-            reasons.append(f"波段收紅 +{row['change_pct']:.2f}%")
-
-        mom_candidates.append((score, row, reasons))
-
-    mom_candidates.sort(key=lambda x: x[0], reverse=True)
-    for score, row, reasons in mom_candidates:
-        if len(results["momentum_swing"]) >= top_n:
-            break
-        results["momentum_swing"].append(_build_stock_card(row, "momentum_swing", reasons, score))
-        used_codes.add(row["code"])
+    def _select_top(candidates):
+        candidates.sort(key=lambda x: x["score"], reverse=True)
+        picked = []
+        for item in candidates:
+            if item["code"] in used_codes:
+                continue
+            used_codes.add(item["code"])
+            picked.append(item)
+            if len(picked) >= top_n:
+                break
+        return picked
 
     return {
-        "trade_date": latest_date,
+        "trade_date": trade_date,
         "total_scanned": total_scanned,
-        "passed_liquidity": len(liquid),
-        "history_days": total_days,
+        "passed_liquidity": passed_liquidity,
+        "history_days": num_days,
         "stage_label": stage_label,
-        "categories": results,
+        "categories": {
+            "dividend_core": _select_top(dividend_picks),
+            "value_pullback": _select_top(value_picks),
+            "momentum_swing": _select_top(momentum_picks),
+        },
     }
